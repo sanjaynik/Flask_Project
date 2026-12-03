@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}About Movements{% endblock %}
+{% block page_title %}Movement History — How It Works{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-body p-4">
+        <h5 class="text-navy mb-3"><i class="fa-solid fa-lock me-2"></i> Immutable Audit Trail</h5>
+        <p>
+            Every change to an asset — purchase, dispatch, receipt, repair,
+            return, status change, assignment, replacement — creates an
+            <strong>append-only</strong> entry in the movement log.
+        </p>
+
+        <h6 class="mt-4">Guarantees</h6>
+        <ul>
+            <li>No ordinary user can edit or delete a movement entry.</li>
+            <li>Every entry includes: timestamp, actor, before/after status,
+                branches involved, and a human-readable note.</li>
+            <li>Corrections must be made via new entries, never by
+                rewriting history.</li>
+            <li>Assets cannot be lost — every physical change is traceable
+                back to a specific user action at a specific time.</li>
+        </ul>
+
+        <h6 class="mt-4">Movement Types</h6>
+        <div class="row g-2">
+            <div class="col-md-4"><i class="fa-solid fa-cart-shopping text-primary me-2"></i>Purchase</div>
+            <div class="col-md-4"><i class="fa-solid fa-truck-fast text-info me-2"></i>Dispatch</div>
+            <div class="col-md-4"><i class="fa-solid fa-box-open text-success me-2"></i>Receipt</div>
+            <div class="col-md-4"><i class="fa-solid fa-right-left text-info me-2"></i>Transfer</div>
+            <div class="col-md-4"><i class="fa-solid fa-rotate-left text-warning me-2"></i>Return</div>
+            <div class="col-md-4"><i class="fa-solid fa-wrench text-danger me-2"></i>Repair Sent</div>
+            <div class="col-md-4"><i class="fa-solid fa-circle-check text-success me-2"></i>Repair Completed</div>
+            <div class="col-md-4"><i class="fa-solid fa-arrows-rotate text-warning me-2"></i>Replacement</div>
+            <div class="col-md-4"><i class="fa-solid fa-user-check text-info me-2"></i>Assignment</div>
+            <div class="col-md-4"><i class="fa-solid fa-circle-info text-secondary me-2"></i>Status Change</div>
+            <div class="col-md-4"><i class="fa-solid fa-trash text-dark me-2"></i>Scrap</div>
+        </div>
+
+        <hr class="my-4">
+        <a href="{{ url_for('movements.list_movements') }}" class="btn btn-primary">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i> View All Movements
+        </a>
+    </div>
+</div>
+
+{% endblock %}

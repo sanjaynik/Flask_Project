@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Backup / Restore{% endblock %}
+{% block page_title %}Database Backup & Restore{% endblock %}
+{% block content %}
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <i class="fa-solid fa-download me-2"></i> Backup
+            </div>
+            <div class="card-body">
+                <p>Download a full SQL dump of the database.</p>
+                <a href="{{ url_for('admin_tools.backup_download') }}" class="btn btn-success">
+                    <i class="fa-solid fa-download me-1"></i> Download Backup (.sql)
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-danger">
+            <div class="card-header bg-danger text-white">
+                <i class="fa-solid fa-upload me-2"></i> Restore
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger small">
+                    <strong>Danger:</strong> Restoring will overwrite current data.
+                    Take a fresh backup first.
+                </div>
+                <form method="POST" action="{{ url_for('admin_tools.restore') }}"
+                      enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">SQL file (.sql)</label>
+                        <input type="file" name="file" class="form-control"
+                               accept=".sql" required>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input type="checkbox" name="confirm" value="yes"
+                               class="form-check-input" id="confirmRestore" required>
+                        <label for="confirmRestore" class="form-check-label">
+                            I understand this will overwrite current data.
+                        </label>
+                    </div>
+                    <button class="btn btn-danger">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i> Restore Database
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

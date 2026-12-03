@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}{{ branch.branch_name }}{% endblock %}
+{% block page_title %}Branch Details{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-tile {
+        border-radius: 12px;
+        padding: 14px 16px;
+        background: #fff;
+        box-shadow: 0 3px 12px rgba(15,30,60,.06);
+        border-left: 4px solid var(--app-blue);
+    }
+    .stat-tile .value { font-size: 24px; font-weight: 700; color: var(--app-navy); }
+    .stat-tile .label { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #6c7a92; }
+    .stat-tile.green  { border-left-color: var(--app-green); }
+    .stat-tile.red    { border-left-color: var(--app-red); }
+    .stat-tile.orange { border-left-color: var(--app-orange); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="card mb-3">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+            <div>
+                <h4 class="text-navy mb-1">
+                    {{ branch.branch_name }}
+                    <span class="badge {{ 'badge-status-active' if branch.is_active else 'badge-status-inactive' }} ms-2">
+                        {{ branch.status }}
+                    </span>
+                </h4>
+                <p class="text-muted mb-2">
+                    <strong>{{ branch.branch_code }}</strong>
+                    {% if branch.city %}· {{ branch.city }}{% endif %}
+                    {% if branch.state %}· {{ branch.state }}{% endif %}
+                </p>
+                {% if branch.full_address %}
+                <p class="small text-muted mb-0">
+                    <i class="fa-solid fa-location-dot me-1"></i>{{ branch.full_address }}
+                </p>
+                {% endif %}
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('branches.list_branches') }}" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back
+                </a>
+                {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+                <a href="{{ url_for('branches.edit_branch', branch_id=branch.id) }}"
+                   class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-pen me-1"></i> Edit
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <hr class="my-3">
+
+        <div class="row g-3 small">
+            <div class="col-md-3">
+                <div class="text-muted">Manager</div>
+                <div>{{ branch.manager_name or '—' }}</div>
+            </div>
+            <div class="col-md-3">
+                <div class="text-muted">Contact</div>
+                <div>{{ branch.contact_number or '—' }}</div>
+            </div>
+            <div class="col-md-3">
+                <div class="text-muted">Email</div>
+                <div>{{ branch.email or '—' }}</div>
+            </div>
+            <div class="col-md-3">
+                <div class="text-muted">Created</div>
+                <div>{{ branch.created_at.strftime('%d %b %Y') }}</div>
+            </div>
+            {% if branch.remarks %}
+            <div class="col-12">
+                <div class="text-muted">Remarks</div>
+                <div>{{ branch.remarks }}</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Inventory stats -->
+<h5 class="text-navy mb-3"><i class="fa-solid fa-boxes-stacked me-2"></i> Branch Inventory</h5>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-tile">
+            <div class="value">{{ stats.total_assets }}</div>
+            <div class="label">Total Assets</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-tile green">
+            <div class="value">{{ stats.working }}</div>
+            <div class="label">Working</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-tile red">
+            <div class="value">{{ stats.faulty }}</div>
+            <div class="label">Faulty</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-tile orange">
+            <div class="value">{{ stats.under_repair }}</div>
+            <div class="label">Under Repair</div>
+        </div>
+    </div>
+</div>
+
+<!-- Category breakdown -->
+{% if stats.by_category %}
+<div class="card mb-4">
+    <div class="card-header"><i class="fa-solid fa-list me-2"></i> Category Breakdown</div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Category</th><th class="text-end">Quantity</th></tr>
+            </thead>
+            <tbody>
+                {% for row in stats.by_category %}
+                <tr>
+                    <td>{{ row.name }} <span class="text-muted small">({{ row.code }})</span></td>
+                    <td class="text-end"><strong>{{ row.total }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="table-light">
+                    <td class="fw-semibold">Total</td>
+                    <td class="text-end fw-semibold">{{ stats.total_assets }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Assigned assets -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fa-solid fa-desktop me-2"></i> Devices Currently Assigned</span>
+        <span class="badge bg-light text-muted">{{ assets|length }}</span>
+    </div>
+    <div class="card-body p-0">
+        {% if assets %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Asset ID</th>
+                        <th>Device</th>
+                        <th>Brand / Model</th>
+                        <th>Serial</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for a in assets %}
+                    <tr>
+                        <td><strong>{{ a.asset_id }}</strong></td>
+                        <td>{{ a.device_name or a.category.name }}</td>
+                        <td>{{ a.brand or '—' }} {{ a.model_number or '' }}</td>
+                        <td class="small text-muted">{{ a.serial_number or '—' }}</td>
+                        <td>
+                            <span class="badge bg-{{ 'success' if a.device_status in ['Working','In Use','Available'] else 'danger' if a.device_status == 'Faulty' else 'warning' }} text-{{ 'dark' if a.device_status in ['Under Repair', 'Dispatched'] else 'white' }}">
+                                {{ a.device_status }}
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="fa-solid fa-inbox fa-3x mb-3 d-block opacity-50"></i>
+            <p class="mb-1">No devices assigned to this branch yet.</p>
+            <p class="small mb-0">
+                Devices will appear here once they are dispatched in Phase 8
+                and received by the branch.
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

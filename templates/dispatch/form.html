@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}New Dispatch{% endblock %}
+{% block page_title %}Create Dispatch{% endblock %}
+
+{% block content %}
+
+<div class="card">
+    <div class="card-header"><i class="fa-solid fa-truck-fast me-2"></i> New Dispatch</div>
+    <div class="card-body p-4">
+        <form method="POST" novalidate id="dispatchForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <h6 class="text-navy mb-3"><i class="fa-solid fa-circle-info me-2"></i> Header</h6>
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label class="form-label">Dispatch Date *</label>
+                    <input type="date" name="dispatch_date" class="form-control" required
+                           value="{{ form.dispatch_date or '' }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">From Location</label>
+                    <input type="text" name="from_location" class="form-control"
+                           value="{{ form.from_location or 'Head Office' }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Destination Branch *</label>
+                    <select name="destination_branch" class="form-select" required>
+                        <option value="">— select —</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}"
+                            {% if form.destination_branch and form.destination_branch|int == b.id %}selected{% endif %}>
+                            {{ b.branch_name }} ({{ b.branch_code }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Dispatch Type *</label>
+                    <select name="dispatch_type" class="form-select" required id="typeSelect">
+                        {% for t in ['New Device','Additional Device','Replacement Device','Temporary Device','Repaired Device Return'] %}
+                        <option value="{{ t }}" {% if form.dispatch_type == t %}selected{% endif %}>{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <h6 class="text-navy mb-3 mt-4"><i class="fa-solid fa-truck me-2"></i> Transport & Documents</h6>
+            <div class="row g-3 mb-3">
+                <div class="col-md-3"><label class="form-label">Courier</label>
+                    <input type="text" name="courier_name" class="form-control" value="{{ form.courier_name or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Tracking #</label>
+                    <input type="text" name="tracking_number" class="form-control" value="{{ form.tracking_number or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Challan #</label>
+                    <input type="text" name="challan_number" class="form-control" value="{{ form.challan_number or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Invoice #</label>
+                    <input type="text" name="invoice_number" class="form-control" value="{{ form.invoice_number or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Transport Details</label>
+                    <input type="text" name="transport_details" class="form-control" value="{{ form.transport_details or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Expected Delivery</label>
+                    <input type="date" name="expected_delivery" class="form-control" value="{{ form.expected_delivery or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Approved By</label>
+                    <input type="text" name="approved_by" class="form-control" value="{{ form.approved_by or '' }}"></div>
+                <div class="col-md-3"><label class="form-label">Dispatched By</label>
+                    <input type="text" name="dispatched_by" class="form-control" value="{{ form.dispatched_by or '' }}"></div>
+            </div>
+
+            <h6 class="text-navy mb-3 mt-4">
+                <i class="fa-solid fa-boxes-stacked me-2"></i> Assets to Dispatch
+            </h6>
+            <p class="small text-muted mb-2">
+                {{ available_assets|length }} asset(s) available. Assets currently in a pending dispatch are hidden.
+            </p>
+            {% if available_assets %}
+            <div class="table-responsive mb-3" style="max-height: 380px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle">
+                    <thead class="table-light" style="position: sticky; top: 0;">
+                        <tr>
+                            <th style="width: 40px;"></th>
+                            <th>Asset ID</th>
+                            <th>Device</th>
+                            <th>Serial</th>
+                            <th>Current Branch</th>
+                            <th>Status</th>
+                            <th class="replaces-col" style="display: none;">Replacement Against</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for a in available_assets %}
+                        <tr>
+                            <td>
+                                <input type="checkbox" name="asset_id" value="{{ a.id }}"
+                                       class="form-check-input asset-check"
+                                       {% if selected_map.get(a.id) %}checked{% endif %}>
+                            </td>
+                            <td><strong>{{ a.asset_id }}</strong></td>
+                            <td>
+                                {{ a.device_name or a.category.name }}
+                                <div class="small text-muted">{{ a.brand or '' }} {{ a.model_number or '' }}</div>
+                            </td>
+                            <td class="small text-muted">{{ a.serial_number or '—' }}</td>
+                            <td>{{ a.current_branch.branch_name if a.current_branch else 'Head Office' }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if a.device_status in ['Available','Working','In Use'] else 'danger' if a.device_status == 'Faulty' else 'warning' }} text-{{ 'dark' if a.device_status in ['Under Repair','Dispatched'] else 'white' }}">
+                                    {{ a.device_status }}
+                                </span>
+                            </td>
+                            <td class="replaces-col" style="display: none;">
+                                <input type="text" name="replacement_against_asset"
+                                       class="form-control form-control-sm"
+                                       placeholder="Old asset ID (optional)">
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-warning small">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                No assets are currently available to dispatch. All are either committed to another dispatch,
+                scrapped, or retired.
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+                <label class="form-label">Remarks</label>
+                <textarea name="remarks" class="form-control" rows="2">{{ form.remarks or '' }}</textarea>
+            </div>
+
+            <hr class="my-4">
+            <button class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save Dispatch (Draft)
+            </button>
+            <a href="{{ url_for('dispatch.list_dispatches') }}" class="btn btn-secondary ms-2">Cancel</a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const typeSelect = document.getElementById('typeSelect');
+    const replacesCols = document.querySelectorAll('.replaces-col');
+    function toggleReplaces() {
+        const show = typeSelect.value === 'Replacement Device';
+        replacesCols.forEach(el => el.style.display = show ? '' : 'none');
+    }
+    typeSelect.addEventListener('change', toggleReplaces);
+    toggleReplaces();
+})();
+</script>
+{% endblock %}

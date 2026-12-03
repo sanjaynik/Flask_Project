@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Repairs{% endblock %}
+{% block page_title %}Repair Management{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fa-solid fa-wrench me-2"></i> Repair Requests ({{ pagination.total }})</span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('repairs.export_list') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-excel me-1"></i> Export
+            </a>
+            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+            <a href="{{ url_for('repairs.create_new_repair') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus me-1"></i> New Repair
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Repair ID, problem, technician..."
+                       value="{{ q }}">
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for s in statuses %}
+                    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="branch" class="form-select">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.branch_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="type" class="form-select">
+                    <option value="">All Types</option>
+                    {% for t in ['In-House','Vendor','Warranty'] %}
+                    <option value="{{ t }}" {% if repair_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-1 d-flex gap-2">
+                <button class="btn btn-outline-primary flex-fill"><i class="fa-solid fa-filter"></i></button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Repair ID</th>
+                        <th>Date</th>
+                        <th>Asset</th>
+                        <th>Branch</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for r in repairs %}
+                    {% set badge = {
+                        'Reported': 'danger', 'Approved': 'warning',
+                        'In Transit to Head Office': 'info',
+                        'Received at Head Office': 'info',
+                        'Under Inspection': 'warning',
+                        'Under Repair': 'warning',
+                        'Waiting for Parts': 'danger',
+                        'Repaired': 'primary', 'Not Repairable': 'danger',
+                        'Ready for Dispatch': 'primary',
+                        'Dispatched to Branch': 'primary',
+                        'Received by Branch': 'success',
+                        'Closed': 'success'
+                    }.get(r.status, 'secondary') %}
+                    <tr>
+                        <td><strong>{{ r.repair_id }}</strong></td>
+                        <td class="small">{{ r.request_date.strftime('%d-%m-%Y') }}</td>
+                        <td>
+                            <div>{{ r.asset.asset_id if r.asset else '—' }}</div>
+                            <div class="small text-muted">{{ (r.asset.device_name or r.asset.category.name) if r.asset else '' }}</div>
+                        </td>
+                        <td>{{ r.branch.branch_name if r.branch else '—' }}</td>
+                        <td class="small">{{ r.repair_type }}</td>
+                        <td>
+                            <span class="badge bg-{{ badge }} text-{{ 'dark' if badge in ['warning','info'] else 'white' }}">{{ r.status }}</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('repairs.view_repair', repair_id=r.id) }}"
+                               class="btn btn-sm btn-outline-secondary" title="View">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('repairs.receipt_pdf', repair_id=r.id) }}"
+                               class="btn btn-sm btn-outline-danger" title="PDF Receipt">
+                                <i class="fa-solid fa-file-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-wrench fa-2x d-block mb-2"></i>
+                        No repairs yet.
+                        <div class="mt-2">
+                            <a href="{{ url_for('repairs.create_new_repair') }}"
+                               class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-plus me-1"></i> Raise the first repair
+                            </a>
+                        </div>
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('repairs.list_repairs',
+                        q=q, status=status, branch=branch_id, type=repair_type,
+                        page=pagination.prev_num) }}">&laquo; Prev</a>
+                </li>
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('repairs.list_repairs',
+                            q=q, status=status, branch=branch_id, type=repair_type,
+                            page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('repairs.list_repairs',
+                        q=q, status=status, branch=branch_id, type=repair_type,
+                        page=pagination.next_num) }}">Next &raquo;</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

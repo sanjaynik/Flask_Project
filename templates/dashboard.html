@@ -1,0 +1,547 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        border-radius: 14px;
+        padding: 18px 16px;
+        background: #fff;
+        box-shadow: 0 4px 18px rgba(15,30,60,.06);
+        border-left: 4px solid var(--app-blue);
+        transition: transform .15s, box-shadow .15s;
+        height: 100%;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 28px rgba(15,30,60,.12);
+    }
+    .stat-card .icon-wrap {
+        width: 42px; height: 42px;
+        border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 18px;
+        color: #fff;
+        margin-bottom: 10px;
+    }
+    .stat-card .stat-value {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--app-navy);
+        line-height: 1;
+    }
+    .stat-card .stat-label {
+        font-size: 12px;
+        color: #6c7a92;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+        margin-top: 4px;
+    }
+    .stat-card.blue   { border-left-color: var(--app-blue); }
+    .stat-card.blue   .icon-wrap { background: var(--app-blue); }
+    .stat-card.green  { border-left-color: var(--app-green); }
+    .stat-card.green  .icon-wrap { background: var(--app-green); }
+    .stat-card.orange { border-left-color: var(--app-orange); }
+    .stat-card.orange .icon-wrap { background: var(--app-orange); }
+    .stat-card.red    { border-left-color: var(--app-red); }
+    .stat-card.red    .icon-wrap { background: var(--app-red); }
+    .stat-card.navy   { border-left-color: var(--app-navy); }
+    .stat-card.navy   .icon-wrap { background: var(--app-navy); }
+
+    .chart-card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 4px 18px rgba(15,30,60,.06); height: 100%; }
+    .chart-card h6 { font-size: 14px; font-weight: 600; color: var(--app-navy); margin-bottom: 12px; }
+    .chart-wrap { position: relative; height: 240px; }
+
+    .panel-card { background: #fff; border-radius: 14px; box-shadow: 0 4px 18px rgba(15,30,60,.06); height: 100%; overflow: hidden; }
+    .panel-card .panel-head {
+        padding: 14px 18px;
+        border-bottom: 1px solid #eef1f6;
+        font-weight: 600;
+        color: var(--app-navy);
+        font-size: 14px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .panel-card .panel-body { padding: 0; max-height: 320px; overflow-y: auto; }
+    .activity-item { padding: 10px 18px; border-bottom: 1px solid #f1f4f9; font-size: 13px; }
+    .activity-item:last-child { border-bottom: 0; }
+    .activity-item .when { color: #8896ad; font-size: 11px; }
+
+    .empty-state { padding: 30px 18px; text-align: center; color: #8896ad; font-size: 13px; }
+
+    .refresh-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 12px; color: #6c7a92;
+    }
+    .refresh-badge .dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: var(--app-green);
+        animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+        0%,100% { opacity: 1; } 50% { opacity: .35; }
+    }
+
+    .warranty-item { padding: 10px 18px; border-bottom: 1px solid #f1f4f9; font-size: 13px; }
+    .warranty-item .days-left { font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Header row -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 text-navy">Welcome, {{ current_user.full_name }}</h4>
+        <p class="text-muted small mb-0">
+            {{ current_user.role.name }}
+            {% if current_user.branch %} · {{ current_user.branch.branch_name }}{% else %} · Head Office{% endif %}
+        </p>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+        <span class="refresh-badge">
+            <span class="dot"></span>
+            Live · updated <span id="lastUpdated">{{ generated_at.strftime('%H:%M:%S') }}</span>
+        </span>
+        <button id="refreshBtn" class="btn btn-sm btn-outline-primary">
+            <i class="fa-solid fa-rotate me-1"></i> Refresh
+        </button>
+    </div>
+</div>
+
+<!-- Stat cards: row 1 -->
+<div class="row g-3">
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card blue">
+            <div class="icon-wrap"><i class="fa-solid fa-building"></i></div>
+            <div class="stat-value" data-stat="total_branches">{{ stats.total_branches }}</div>
+            <div class="stat-label">Total Branches</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-desktop"></i></div>
+            <div class="stat-value" data-stat="total_computers">{{ stats.total_computers }}</div>
+            <div class="stat-label">Computers</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-laptop"></i></div>
+            <div class="stat-value" data-stat="total_laptops">{{ stats.total_laptops }}</div>
+            <div class="stat-label">Laptops</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-print"></i></div>
+            <div class="stat-value" data-stat="total_printers">{{ stats.total_printers }}</div>
+            <div class="stat-label">Printers</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-barcode"></i></div>
+            <div class="stat-value" data-stat="total_barcodes">{{ stats.total_barcodes }}</div>
+            <div class="stat-label">Barcode Scanners</div>
+        </div>
+    </div>
+</div>
+
+<!-- Stat cards: row 2 -->
+<div class="row g-3 mt-1">
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="stat-value" data-stat="total_docscanners">{{ stats.total_docscanners }}</div>
+            <div class="stat-label">Document Scanners</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-tag"></i></div>
+            <div class="stat-value" data-stat="total_stickers">{{ stats.total_stickers }}</div>
+            <div class="stat-label">Sticker Printers</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-mobile-screen"></i></div>
+            <div class="stat-value" data-stat="total_mobile">{{ stats.total_mobile }}</div>
+            <div class="stat-label">Mobile Scanners</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card navy">
+            <div class="icon-wrap"><i class="fa-solid fa-microchip"></i></div>
+            <div class="stat-value" data-stat="total_other">{{ stats.total_other }}</div>
+            <div class="stat-label">Other Devices</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3 col-xl">
+        <div class="stat-card green">
+            <div class="icon-wrap"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="stat-value" data-stat="total_working">{{ stats.total_working }}</div>
+            <div class="stat-label">Working Devices</div>
+        </div>
+    </div>
+</div>
+
+<!-- Stat cards: row 3 (alert cards) -->
+<div class="row g-3 mt-1">
+    <div class="col-6 col-md-3">
+        <div class="stat-card red">
+            <div class="icon-wrap"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="stat-value" data-stat="total_faulty">{{ stats.total_faulty }}</div>
+            <div class="stat-label">Faulty Devices</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card orange">
+            <div class="icon-wrap"><i class="fa-solid fa-wrench"></i></div>
+            <div class="stat-value" data-stat="under_repair">{{ stats.under_repair }}</div>
+            <div class="stat-label">Under Repair</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card orange">
+            <div class="icon-wrap"><i class="fa-solid fa-truck-fast"></i></div>
+            <div class="stat-value" data-stat="dispatched">{{ stats.dispatched }}</div>
+            <div class="stat-label">Dispatched</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card orange">
+            <div class="icon-wrap"><i class="fa-solid fa-inbox"></i></div>
+            <div class="stat-value" data-stat="awaiting_receipt">{{ stats.awaiting_receipt }}</div>
+            <div class="stat-label">Awaiting Receipt</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts: row 1 -->
+<div class="row g-3 mt-1">
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <h6><i class="fa-solid fa-chart-column me-2"></i> Branch-wise Asset Distribution</h6>
+            <div class="chart-wrap">
+                <canvas id="branchChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <h6><i class="fa-solid fa-chart-pie me-2"></i> Device-Category Distribution</h6>
+            <div class="chart-wrap">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts: row 2 -->
+<div class="row g-3 mt-1">
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <h6><i class="fa-solid fa-chart-line me-2"></i> Monthly Dispatch (last 6 months)</h6>
+            <div class="chart-wrap">
+                <canvas id="dispatchChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="chart-card">
+            <h6><i class="fa-solid fa-chart-area me-2"></i> Monthly Repair (last 6 months)</h6>
+            <div class="chart-wrap">
+                <canvas id="repairChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Panels: row 1 -->
+<div class="row g-3 mt-1">
+    <div class="col-lg-6">
+        <div class="panel-card">
+            <div class="panel-head">
+                <span><i class="fa-solid fa-clock-rotate-left me-2"></i> Recent Activity</span>
+                <span class="badge bg-light text-muted">{{ recent_activity|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% for log in recent_activity %}
+                <div class="activity-item">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <strong>{{ log.action }}</strong>
+                            {% if log.username %}<span class="text-muted">by {{ log.username }}</span>{% endif %}
+                        </div>
+                        <div class="when">{{ log.created_at.strftime('%d %b %H:%M') }}</div>
+                    </div>
+                    {% if log.description %}<div class="text-muted">{{ log.description }}</div>{% endif %}
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <i class="fa-solid fa-inbox fa-2x mb-2 d-block"></i>
+                    No activity yet.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel-card">
+            <div class="panel-head">
+                <span><i class="fa-solid fa-boxes-stacked me-2"></i> Recently Added Devices</span>
+                <span class="badge bg-light text-muted">{{ recent_assets|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% for a in recent_assets %}
+                <div class="activity-item">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <strong>{{ a.asset_id }}</strong>
+                            <span class="text-muted">· {{ a.device_name or a.category.name }}</span>
+                        </div>
+                        <div class="when">{{ a.created_at.strftime('%d %b') }}</div>
+                    </div>
+                    <div class="text-muted small">
+                        {{ a.brand or '—' }} {{ a.model_number or '' }}
+                        {% if a.current_branch %}· {{ a.current_branch.branch_name }}{% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <i class="fa-solid fa-box-open fa-2x mb-2 d-block"></i>
+                    No devices added yet.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Panels: row 2 -->
+<div class="row g-3 mt-1">
+    <div class="col-lg-4">
+        <div class="panel-card">
+            <div class="panel-head">
+                <span><i class="fa-solid fa-truck-fast me-2"></i> Pending Dispatches</span>
+                <span class="badge bg-light text-muted">{{ pending_dispatches|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% for d in pending_dispatches %}
+                <div class="activity-item">
+                    <div class="d-flex justify-content-between">
+                        <div><strong>{{ d.dispatch_id }}</strong></div>
+                        <div class="when">{{ d.dispatch_date.strftime('%d %b') }}</div>
+                    </div>
+                    <div class="text-muted small">
+                        {{ d.branch.branch_name if d.branch else '—' }} ·
+                        <span class="badge bg-warning text-dark">{{ d.status }}</span>
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state">No pending dispatches.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel-card">
+            <div class="panel-head">
+                <span><i class="fa-solid fa-wrench me-2"></i> Pending Repairs</span>
+                <span class="badge bg-light text-muted">{{ pending_repairs|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% for r in pending_repairs %}
+                <div class="activity-item">
+                    <div class="d-flex justify-content-between">
+                        <div><strong>{{ r.repair_id }}</strong></div>
+                        <div class="when">{{ r.request_date.strftime('%d %b') }}</div>
+                    </div>
+                    <div class="text-muted small">
+                        {{ r.branch.branch_name if r.branch else '—' }} ·
+                        <span class="badge bg-warning text-dark">{{ r.status }}</span>
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state">No pending repairs.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel-card">
+            <div class="panel-head">
+                <span><i class="fa-solid fa-shield-halved me-2"></i> Warranty Expiring (30d)</span>
+                <span class="badge bg-light text-muted">{{ warranty_alerts|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% for w in warranty_alerts %}
+                <div class="warranty-item">
+                    <div class="d-flex justify-content-between">
+                        <div><strong>{{ w.asset_id }}</strong></div>
+                        <div class="days-left text-danger">
+                            {{ (w.warranty_expiry - generated_at.date()).days }}d
+                        </div>
+                    </div>
+                    <div class="text-muted small">
+                        {{ w.device_name or w.category.name }} · {{ w.warranty_expiry.strftime('%d %b %Y') }}
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state">No upcoming warranty expiries.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script id="chartData" type="application/json">
+{{ {
+    "branch":   branch_chart,
+    "category": category_chart,
+    "dispatch": dispatch_chart,
+    "repair":   repair_chart,
+}|tojson }}
+</script>
+
+<script>
+(function () {
+    const data = JSON.parse(document.getElementById('chartData').textContent);
+
+    const palette = [
+        '#1e63d0', '#1aa260', '#f39c12', '#d92d20',
+        '#0b1f3a', '#6f42c1', '#20c997', '#fd7e14',
+        '#17a2b8', '#e83e8c', '#6c757d', '#4dabf7',
+        '#51cf66', '#ffa94d', '#ff6b6b', '#845ef7'
+    ];
+
+    function emptyText(chart, msg) {
+        chart.options.plugins.title = {
+            display: true, text: msg,
+            color: '#8896ad', font: { size: 13 }
+        };
+    }
+
+    // 1. Branch bar chart
+    const branchCtx = document.getElementById('branchChart');
+    const branchChart = new Chart(branchCtx, {
+        type: 'bar',
+        data: {
+            labels: data.branch.labels,
+            datasets: [{
+                label: 'Devices',
+                data: data.branch.values,
+                backgroundColor: '#1e63d0',
+                borderRadius: 8,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+    if (!data.branch.labels.length) emptyText(branchChart, 'No branch data yet — add branches in Phase 5.');
+
+    // 2. Category doughnut
+    const catCtx = document.getElementById('categoryChart');
+    const categoryChart = new Chart(catCtx, {
+        type: 'doughnut',
+        data: {
+            labels: data.category.labels,
+            datasets: [{
+                data: data.category.values,
+                backgroundColor: palette.slice(0, Math.max(data.category.labels.length, 1)),
+                borderWidth: 2,
+                borderColor: '#fff',
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+            },
+            cutout: '62%',
+        }
+    });
+    if (!data.category.labels.length) emptyText(categoryChart, 'No devices added yet — add assets in Phase 6.');
+
+    // 3. Monthly dispatch line
+    const dispatchCtx = document.getElementById('dispatchChart');
+    const dispatchChart = new Chart(dispatchCtx, {
+        type: 'line',
+        data: {
+            labels: data.dispatch.labels,
+            datasets: [{
+                label: 'Dispatches',
+                data: data.dispatch.values,
+                borderColor: '#1aa260',
+                backgroundColor: 'rgba(26,162,96,.12)',
+                fill: true, tension: 0.35, pointRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+    if (!data.dispatch.labels.length) emptyText(dispatchChart, 'No dispatch data yet — Phase 8.');
+
+    // 4. Monthly repair line
+    const repairCtx = document.getElementById('repairChart');
+    const repairChart = new Chart(repairCtx, {
+        type: 'line',
+        data: {
+            labels: data.repair.labels,
+            datasets: [{
+                label: 'Repairs',
+                data: data.repair.values,
+                borderColor: '#f39c12',
+                backgroundColor: 'rgba(243,156,18,.12)',
+                fill: true, tension: 0.35, pointRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+    if (!data.repair.labels.length) emptyText(repairChart, 'No repair data yet — Phase 9.');
+
+    // ---- Auto-refresh stats every 60s ----
+    async function refreshStats() {
+        try {
+            const resp = await fetch('{{ url_for("dashboard.api_stats") }}', { credentials: 'same-origin' });
+            if (!resp.ok) return;
+            const s = await resp.json();
+            document.querySelectorAll('[data-stat]').forEach(el => {
+                const key = el.getAttribute('data-stat');
+                if (key in s) el.textContent = s[key];
+            });
+            document.getElementById('lastUpdated').textContent =
+                new Date().toLocaleTimeString('en-GB');
+        } catch (e) { /* silent */ }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+        const btn = document.getElementById('refreshBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-rotate fa-spin me-1"></i> Refreshing...';
+        refreshStats().finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-rotate me-1"></i> Refresh';
+        });
+    });
+
+    setInterval(refreshStats, 60000);
+})();
+</script>
+{% endblock %}

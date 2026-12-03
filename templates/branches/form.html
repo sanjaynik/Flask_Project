@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if branch else 'New' }} Branch{% endblock %}
+{% block page_title %}{{ 'Edit' if branch else 'Create' }} Branch{% endblock %}
+
+{% block content %}
+
+<div class="card">
+    <div class="card-header">
+        <i class="fa-solid fa-building me-2"></i>
+        {{ 'Edit Branch — ' ~ branch.branch_code if branch else 'Create New Branch' }}
+    </div>
+    <div class="card-body p-4">
+        <form method="POST" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Branch Code *</label>
+                    <input type="text" name="branch_code" class="form-control text-uppercase"
+                           value="{{ form.branch_code or '' }}" required maxlength="20">
+                    <div class="form-text">Unique, e.g. MUM, DEL, BLR</div>
+                </div>
+                <div class="col-md-9">
+                    <label class="form-label">Branch Name *</label>
+                    <input type="text" name="branch_name" class="form-control"
+                           value="{{ form.branch_name or '' }}" required maxlength="120">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Location</label>
+                    <input type="text" name="location" class="form-control"
+                           value="{{ form.location or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">State</label>
+                    <input type="text" name="state" class="form-control"
+                           value="{{ form.state or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">City</label>
+                    <input type="text" name="city" class="form-control"
+                           value="{{ form.city or '' }}">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Full Address</label>
+                    <textarea name="full_address" class="form-control" rows="2">{{ form.full_address or '' }}</textarea>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Branch Manager</label>
+                    <input type="text" name="manager_name" class="form-control"
+                           value="{{ form.manager_name or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Contact Number</label>
+                    <input type="text" name="contact_number" class="form-control"
+                           value="{{ form.contact_number or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" class="form-control"
+                           value="{{ form.email or '' }}">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Status *</label>
+                    <select name="status" class="form-select" required>
+                        {% for s in ['Active', 'Inactive', 'Closed'] %}
+                        <option value="{{ s }}" {% if form.status == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label">Remarks</label>
+                    <textarea name="remarks" class="form-control" rows="1">{{ form.remarks or '' }}</textarea>
+                </div>
+            </div>
+
+            <hr class="my-4">
+
+            <button class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk me-1"></i>
+                {{ 'Save Changes' if branch else 'Create Branch' }}
+            </button>
+            <a href="{{ url_for('branches.list_branches') }}" class="btn btn-secondary ms-2">
+                Cancel
+            </a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

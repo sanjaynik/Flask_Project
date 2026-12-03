@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}{{ dispatch.dispatch_id }}{% endblock %}
+{% block page_title %}Dispatch Details{% endblock %}
+
+{% block content %}
+
+{% set status_badge = {
+    'Draft': 'secondary', 'Approved': 'info',
+    'Dispatched': 'primary', 'In Transit': 'warning',
+    'Delivered': 'primary', 'Received': 'success',
+    'Cancelled': 'danger'
+}.get(dispatch.status, 'secondary') %}
+
+<div class="card mb-3">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+            <div>
+                <h4 class="text-navy mb-1">
+                    {{ dispatch.dispatch_id }}
+                    <span class="badge bg-{{ status_badge }} text-{{ 'dark' if status_badge in ['warning','info'] else 'white' }} ms-2">
+                        {{ dispatch.status }}
+                    </span>
+                </h4>
+                <p class="mb-1">
+                    <strong>{{ dispatch.dispatch_type }}</strong> ·
+                    → <strong>{{ dispatch.branch.branch_name if dispatch.branch else '—' }}</strong>
+                </p>
+                <p class="small text-muted mb-0">
+                    Date: {{ dispatch.dispatch_date.strftime('%d %b %Y') }}
+                    {% if dispatch.expected_delivery %}· Expected: {{ dispatch.expected_delivery.strftime('%d %b %Y') }}{% endif %}
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ url_for('dispatch.list_dispatches') }}" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back
+                </a>
+                <a href="{{ url_for('dispatch.challan_pdf', dispatch_id=dispatch.id) }}"
+                   class="btn btn-outline-danger btn-sm">
+                    <i class="fa-solid fa-file-pdf me-1"></i> Print Challan
+                </a>
+            </div>
+        </div>
+
+        <div class="row g-3 small">
+            <div class="col-md-3"><div class="text-muted">From</div>
+                <div>{{ dispatch.from_location }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Courier</div>
+                <div>{{ dispatch.courier_name or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Tracking</div>
+                <div>{{ dispatch.tracking_number or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Challan #</div>
+                <div>{{ dispatch.challan_number or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Invoice #</div>
+                <div>{{ dispatch.invoice_number or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Approved By</div>
+                <div>{{ dispatch.approved_by or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Dispatched By</div>
+                <div>{{ dispatch.dispatched_by or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Received</div>
+                <div>
+                    {% if dispatch.received_date %}
+                        {{ dispatch.received_date.strftime('%d %b %Y') }}
+                        {% if dispatch.received_by %}by {{ dispatch.received_by }}{% endif %}
+                    {% else %}—{% endif %}
+                </div></div>
+            {% if dispatch.remarks %}
+            <div class="col-12"><div class="text-muted">Remarks</div>
+                <div>{{ dispatch.remarks }}</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Status actions -->
+{% if next_statuses and current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+<div class="card mb-3">
+    <div class="card-header"><i class="fa-solid fa-arrows-turn-to-dots me-2"></i> Workflow Actions</div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('dispatch.transition', dispatch_id=dispatch.id) }}"
+              class="row g-2 align-items-end" id="transitionForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-3">
+                <label class="form-label">Move to</label>
+                <select name="target" class="form-select" id="targetSelect" required>
+                    {% for s in next_statuses %}
+                    <option value="{{ s }}">{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 recv-only" style="display: none;">
+                <label class="form-label">Received By</label>
+                <input type="text" name="received_by" class="form-control"
+                       value="{{ current_user.full_name }}">
+            </div>
+            <div class="col-md-3 recv-only" style="display: none;">
+                <label class="form-label">Received Date</label>
+                <input type="date" name="received_date" class="form-control"
+                       value="{{ '' if not dispatch.received_date else dispatch.received_date.isoformat() }}">
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-success w-100"
+                        onclick="return confirm('Move to selected status?')">
+                    <i class="fa-solid fa-circle-check me-1"></i> Apply
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Items -->
+<div class="card">
+    <div class="card-header">
+        <i class="fa-solid fa-boxes-stacked me-2"></i> Items ({{ items|length }})
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Asset ID</th>
+                        <th>Device</th>
+                        <th>Serial</th>
+                        <th>Category</th>
+                        <th>Replaces</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in items %}
+                    {% set a = item.asset %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>
+                            {% if a %}
+                            <a href="{{ url_for('assets.view_asset', asset_id=a.id) }}"
+                               class="text-decoration-none">
+                                <strong>{{ a.asset_id }}</strong>
+                            </a>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ (a.device_name or a.category.name) if a else '—' }}</td>
+                        <td class="small text-muted">{{ a.serial_number if a else '—' }}</td>
+                        <td>{{ a.category.name if a else '—' }}</td>
+                        <td class="small">
+                            {% if item.replaces %}
+                            <a href="{{ url_for('assets.view_asset', asset_id=item.replaces.id) }}"
+                               class="text-decoration-none">
+                                {{ item.replaces.asset_id }}
+                            </a>
+                            {% else %}—{% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const target = document.getElementById('targetSelect');
+    if (!target) return;
+    const recvFields = document.querySelectorAll('.recv-only');
+    function toggle() {
+        const show = target.value === 'Received';
+        recvFields.forEach(el => el.style.display = show ? '' : 'none');
+    }
+    target.addEventListener('change', toggle);
+    toggle();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Branches{% endblock %}
+{% block page_title %}Branch Management{% endblock %}
+
+{% block content %}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>
+            <i class="fa-solid fa-building me-2"></i>
+            Branches ({{ pagination.total }})
+        </span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('branches.export_branches') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-excel me-1"></i> Export
+            </a>
+            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+            <a href="{{ url_for('branches.create_branch') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus me-1"></i> New Branch
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <!-- Filters -->
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Search code, name, city, state, manager..."
+                       value="{{ q }}">
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for s in ['Active', 'Inactive', 'Closed'] %}
+                    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="state" class="form-select">
+                    <option value="">All States</option>
+                    {% for s in states %}
+                    <option value="{{ s }}" {% if state == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="text" name="city" class="form-control"
+                       placeholder="City" value="{{ city }}">
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button class="btn btn-outline-primary flex-fill">
+                    <i class="fa-solid fa-filter me-1"></i> Filter
+                </button>
+                <a href="{{ url_for('branches.list_branches') }}"
+                   class="btn btn-outline-secondary" title="Clear">
+                    <i class="fa-solid fa-xmark"></i>
+                </a>
+            </div>
+        </form>
+
+        <!-- Table -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        {% set def_dir = 'desc' if sort == col and direction == 'asc' else 'asc' %}
+                        <th>
+                            <a class="text-decoration-none text-navy"
+                               href="{{ url_for('branches.list_branches',
+                                   q=q, status=status, state=state, city=city,
+                                   sort='code', dir=('desc' if sort=='code' and direction=='asc' else 'asc')) }}">
+                                Code
+                                {% if sort == 'code' %}
+                                <i class="fa-solid fa-caret-{{ 'up' if direction == 'asc' else 'down' }}"></i>
+                                {% endif %}
+                            </a>
+                        </th>
+                        <th>
+                            <a class="text-decoration-none text-navy"
+                               href="{{ url_for('branches.list_branches',
+                                   q=q, status=status, state=state, city=city,
+                                   sort='name', dir=('desc' if sort=='name' and direction=='asc' else 'asc')) }}">
+                                Name
+                                {% if sort == 'name' %}
+                                <i class="fa-solid fa-caret-{{ 'up' if direction == 'asc' else 'down' }}"></i>
+                                {% endif %}
+                            </a>
+                        </th>
+                        <th>City / State</th>
+                        <th>Manager</th>
+                        <th>Contact</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for b in branches %}
+                    <tr>
+                        <td><strong>{{ b.branch_code }}</strong></td>
+                        <td>
+                            <a href="{{ url_for('branches.view_branch', branch_id=b.id) }}"
+                               class="text-decoration-none">
+                                {{ b.branch_name }}
+                            </a>
+                        </td>
+                        <td>
+                            {{ b.city or '—' }}
+                            {% if b.state %}<span class="text-muted small">/ {{ b.state }}</span>{% endif %}
+                        </td>
+                        <td>{{ b.manager_name or '—' }}</td>
+                        <td>
+                            {% if b.contact_number %}<div>{{ b.contact_number }}</div>{% endif %}
+                            {% if b.email %}<div class="text-muted small">{{ b.email }}</div>{% endif %}
+                            {% if not b.contact_number and not b.email %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if b.is_active %}
+                            <span class="badge badge-status-active">{{ b.status }}</span>
+                            {% else %}
+                            <span class="badge badge-status-inactive">{{ b.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('branches.view_branch', branch_id=b.id) }}"
+                               class="btn btn-sm btn-outline-secondary" title="View">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+                            <a href="{{ url_for('branches.edit_branch', branch_id=b.id) }}"
+                               class="btn btn-sm btn-outline-primary" title="Edit">
+                                <i class="fa-solid fa-pen"></i>
+                            </a>
+                            <form method="POST" class="d-inline"
+                                  action="{{ url_for('branches.toggle_branch', branch_id=b.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-sm {{ 'btn-outline-danger' if b.is_active else 'btn-outline-success' }}"
+                                        title="{{ 'Deactivate' if b.is_active else 'Activate' }}"
+                                        onclick="return confirm('{{ 'Deactivate' if b.is_active else 'Activate' }} branch {{ b.branch_code }}?')">
+                                    <i class="fa-solid {{ 'fa-ban' if b.is_active else 'fa-circle-check' }}"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-building-circle-exclamation fa-2x d-block mb-2"></i>
+                            No branches match the current filters.
+                            {% if not q and not status and not state and not city %}
+                            <div class="mt-2">
+                                <a href="{{ url_for('branches.create_branch') }}"
+                                   class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-plus me-1"></i> Create the first branch
+                                </a>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if pagination.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link"
+                       href="{{ url_for('branches.list_branches',
+                           q=q, status=status, state=state, city=city, sort=sort, dir=direction,
+                           page=pagination.prev_num) }}">
+                        &laquo; Prev
+                    </a>
+                </li>
+                {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('branches.list_branches',
+                               q=q, status=status, state=state, city=city, sort=sort, dir=direction,
+                               page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link"
+                       href="{{ url_for('branches.list_branches',
+                           q=q, status=status, state=state, city=city, sort=sort, dir=direction,
+                           page=pagination.next_num) }}">
+                        Next &raquo;
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

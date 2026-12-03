@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}New Return{% endblock %}
+{% block page_title %}Raise Return{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header"><i class="fa-solid fa-rotate-left me-2"></i> New Device Return</div>
+    <div class="card-body p-4">
+        <form method="POST" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Return Date *</label>
+                    <input type="date" name="return_date" class="form-control" required
+                           value="{{ form.return_date or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Branch *</label>
+                    <select name="branch_id" class="form-select" required>
+                        <option value="">— select —</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}"
+                            {% if form.branch_id and form.branch_id|int == b.id %}selected{% endif %}>
+                            {{ b.branch_name }} ({{ b.branch_code }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Return Reason *</label>
+                    <select name="return_reason" class="form-select" required>
+                        {% for r in reasons %}
+                        <option value="{{ r }}" {% if form.return_reason == r %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Asset *</label>
+                    <select name="asset_id" class="form-select" required>
+                        <option value="">— select asset at a branch —</option>
+                        {% for a in branch_assets %}
+                        <option value="{{ a.id }}"
+                            {% if form.asset_id and form.asset_id|int == a.id %}selected{% endif %}>
+                            {{ a.asset_id }} — {{ a.device_name or a.category.name }}
+                            · {{ a.current_branch.branch_name if a.current_branch else '' }}
+                            · {{ a.device_status }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">Only branch-assigned assets without an open return appear here.</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Device Condition</label>
+                    <input type="text" name="device_condition" class="form-control"
+                           value="{{ form.device_condition or '' }}"
+                           placeholder="e.g. Working, physical damage on top">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Received By (HO)</label>
+                    <input type="text" name="received_by" class="form-control"
+                           value="{{ form.received_by or '' }}"
+                           placeholder="HO staff who will receive">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Remarks</label>
+                    <textarea name="remarks" class="form-control" rows="2">{{ form.remarks or '' }}</textarea>
+                </div>
+            </div>
+
+            <hr class="my-4">
+            <button class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save Return
+            </button>
+            <a href="{{ url_for('returns.list_returns') }}" class="btn btn-secondary ms-2">Cancel</a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

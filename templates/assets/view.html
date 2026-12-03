@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.asset_id }}{% endblock %}
+{% block page_title %}Asset Details{% endblock %}
+{% block content %}
+
+<div class="card mb-3">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+            <div>
+                <h4 class="text-navy mb-1">
+                    {{ asset.device_name or asset.category.name }}
+                    <span class="badge bg-{{ 'success' if asset.device_status in ['Working','In Use','Available'] else 'danger' if asset.device_status == 'Faulty' else 'warning' }} text-{{ 'dark' if asset.device_status in ['Under Repair','Dispatched'] else 'white' }} ms-2">
+                        {{ asset.device_status }}
+                    </span>
+                </h4>
+                <p class="mb-1">
+                    <strong>Asset ID:</strong> <code>{{ asset.asset_id }}</code>
+                    · <strong>Category:</strong> {{ asset.category.name }}
+                </p>
+                <p class="mb-0 small text-muted">
+                    {{ asset.brand or '—' }} {{ asset.model_number or '' }}
+                    {% if asset.serial_number %}· Serial {{ asset.serial_number }}{% endif %}
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('assets.list_assets') }}" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back
+                </a>
+                {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+                <a href="{{ url_for('assets.edit_asset', asset_id=asset.id) }}" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-pen me-1"></i> Edit
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="row g-3 small">
+            <div class="col-md-3"><div class="text-muted">Current Branch</div>
+                <div>{{ asset.current_branch.branch_name if asset.current_branch else 'Head Office' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Assigned Employee</div>
+                <div>{{ asset.assigned_employee or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Condition</div>
+                <div>{{ asset.condition_status }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Warranty</div>
+                <div><span class="badge bg-{{ warranty_cls }} text-{{ 'dark' if warranty_cls == 'warning' else 'white' }}">{{ warranty_text }}</span></div></div>
+            <div class="col-md-3"><div class="text-muted">Purchase Date</div>
+                <div>{{ asset.purchase_date.strftime('%d %b %Y') if asset.purchase_date else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Purchase Cost</div>
+                <div>{{ '₹ {:,.2f}'.format(asset.purchase_cost) if asset.purchase_cost else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Supplier</div>
+                <div>{{ asset.supplier.name if asset.supplier else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Invoice</div>
+                <div>{{ asset.invoice_number or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Processor</div>
+                <div>{{ asset.processor or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">RAM</div>
+                <div>{{ asset.ram or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Storage</div>
+                <div>{{ asset.storage or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">OS</div>
+                <div>{{ asset.operating_system or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">IP Address</div>
+                <div>{{ asset.ip_address or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">MAC Address</div>
+                <div>{{ asset.mac_address or '—' }}</div></div>
+            {% if asset.remarks %}
+            <div class="col-12"><div class="text-muted">Remarks</div>
+                <div>{{ asset.remarks }}</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Quick actions (admin) -->
+{% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="fa-solid fa-arrows-rotate me-2"></i> Change Status</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('assets.change_status', asset_id=asset.id) }}"
+                      class="d-flex gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select name="status" class="form-select">
+                        {% for s in ['Available','In Use','Working','Faulty','Under Repair','Dispatched','Returned','Scrapped','Retired'] %}
+                        <option value="{{ s }}" {% if asset.device_status == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="btn btn-warning">Update</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="fa-solid fa-location-dot me-2"></i> Reassign Branch</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('assets.assign_branch', asset_id=asset.id) }}"
+                      class="row g-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-6">
+                        <input type="text" name="employee_name" class="form-control"
+                               placeholder="Employee name" value="{{ asset.assigned_employee or '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <select name="branch_id" class="form-select" required>
+                            <option value="">— branch —</option>
+                            {# get branches inline #}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-success w-100">Assign</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Movement stub -->
+<div class="card">
+    <div class="card-header"><i class="fa-solid fa-clock-rotate-left me-2"></i>
+        Movement History ({{ movements|length }})</div>
+    <div class="card-body p-0">
+        {% if movements %}
+        <ul class="list-group list-group-flush">
+            {% for m in movements %}
+            <li class="list-group-item">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <strong>{{ m.movement_type }}</strong>
+                        {% if m.from_status or m.to_status %}
+                        <span class="text-muted small">
+                            {{ m.from_status or '—' }} → {{ m.to_status or '—' }}
+                        </span>
+                        {% endif %}
+                        {% if m.notes %}<div class="text-muted small">{{ m.notes }}</div>{% endif %}
+                    </div>
+                    <div class="text-muted small">{{ m.movement_date.strftime('%d %b %Y · %H:%M') }}</div>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="text-center text-muted py-4 small">No movement records yet.</div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

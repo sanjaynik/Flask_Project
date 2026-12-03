@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Search — {{ q }}{% endblock %}
+{% block page_title %}Search Results{% endblock %}
+{% block content %}
+
+<div class="card mb-3">
+    <div class="card-body p-4">
+        <h5 class="text-navy mb-1">
+            <i class="fa-solid fa-magnifying-glass me-2"></i> "{{ q }}"
+        </h5>
+        <p class="text-muted small mb-0">{{ data.total }} results across all modules</p>
+    </div>
+</div>
+
+{% if data.total == 0 %}
+<div class="card">
+    <div class="card-body text-center text-muted py-5">
+        <i class="fa-solid fa-search fa-3x mb-3 d-block opacity-50"></i>
+        <p>No matches found for "{{ q }}".</p>
+        <p class="small">Try asset ID, serial, dispatch ID, repair ID, or branch name.</p>
+    </div>
+</div>
+{% else %}
+
+{% for group_key, group in data.results.items() %}
+{% if group.items %}
+<div class="card mb-3">
+    <div class="card-header">
+        <i class="fa-solid fa-folder-open me-2"></i>
+        {{ group.label }} ({{ group.items|length }})
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <tbody>
+            {% for item in group.items %}
+            <tr>
+                <td>
+                    <a href="{{ url_for(group.url, **{group.id_attr: item.id}) }}"
+                       class="text-decoration-none">
+                        <strong>
+                            {% if group_key == 'assets' %}{{ item.asset_id }}
+                            {% elif group_key == 'dispatches' %}{{ item.dispatch_id }}
+                            {% elif group_key == 'repairs' %}{{ item.repair_id }}
+                            {% elif group_key == 'returns' %}{{ item.return_id }}
+                            {% elif group_key == 'branches' %}{{ item.branch_name }}
+                            {% endif %}
+                        </strong>
+                    </a>
+                </td>
+                <td class="small text-muted">
+                    {% if group_key == 'assets' %}
+                        {{ item.device_name or item.category.name }}
+                        {% if item.current_branch %}· {{ item.current_branch.branch_name }}{% endif %}
+                        · {{ item.device_status }}
+                    {% elif group_key == 'dispatches' %}
+                        {{ item.dispatch_type }} → {{ item.branch.branch_name if item.branch else '' }}
+                        · {{ item.status }}
+                    {% elif group_key == 'repairs' %}
+                        {{ (item.problem_description or '')[:70] }} · {{ item.status }}
+                    {% elif group_key == 'returns' %}
+                        {{ item.return_reason }} · {{ item.status }}
+                    {% elif group_key == 'branches' %}
+                        {{ item.branch_code }} · {{ item.city or '' }}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% endif %}
+
+{% endblock %}

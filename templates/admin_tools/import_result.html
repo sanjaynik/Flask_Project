@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Import Result{% endblock %}
+{% block page_title %}Import Result{% endblock %}
+{% block content %}
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="alert alert-success">
+            <i class="fa-solid fa-circle-check me-1"></i>
+            <strong>{{ results.created }}</strong> asset(s) created
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="alert alert-warning">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+            <strong>{{ results.skipped }}</strong> row(s) skipped
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Details</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead class="table-light">
+                <tr><th>Row</th><th>Status</th><th>Details</th></tr>
+            </thead>
+            <tbody>
+            {% for r in results.results %}
+                <tr>
+                    <td>{{ r.row_num }}</td>
+                    <td>
+                        <span class="badge bg-{{ 'success' if r.status == 'created' else 'danger' }}">
+                            {{ r.status }}
+                        </span>
+                    </td>
+                    <td class="small">
+                        {% if r.status == 'created' %}Asset {{ r.asset_id }} created.
+                        {% else %}{{ r.reason }}{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer text-end">
+        <a href="{{ url_for('assets.list_assets') }}" class="btn btn-primary">
+            <i class="fa-solid fa-desktop me-1"></i> View Assets
+        </a>
+        <a href="{{ url_for('admin_tools.bulk_import') }}" class="btn btn-secondary">
+            Import Another
+        </a>
+    </div>
+</div>
+
+{% endblock %}

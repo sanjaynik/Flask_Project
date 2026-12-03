@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Login — IT Asset Management{% endblock %}
+{% block body_public %}
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="brand-badge"><i class="fa-solid fa-server"></i></div>
+        <h3 class="text-center">IT Asset Management</h3>
+        <p class="text-center text-muted mb-4 small">
+            Head Office IT Department · Sign in to continue
+        </p>
+
+        {% include "partials/flash.html" %}
+
+        <form method="POST" autocomplete="on">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label class="form-label">Username or Email</label>
+                <input type="text" name="username" class="form-control"
+                       required autofocus value="{{ request.form.username or '' }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input type="password" name="password" class="form-control" required>
+            </div>
+            <div class="mb-3 form-check">
+                <input type="checkbox" class="form-check-input" id="remember" name="remember">
+                <label class="form-check-label" for="remember">Remember me</label>
+            </div>
+            <button class="btn btn-primary w-100 py-2" type="submit">
+                <i class="fa-solid fa-right-to-bracket me-1"></i> Sign In
+            </button>
+        </form>
+
+        <p class="text-center text-muted small mt-4 mb-0">
+            &copy; {{ 2025 }} IT Department
+        </p>
+    </div>
+</div>
+{% endblock %}

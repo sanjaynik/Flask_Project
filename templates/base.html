@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}IT Asset Management{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="app-layout">
+    <aside class="app-sidebar">
+        <div class="brand">
+            <i class="fa-solid fa-server"></i>
+            <span>IT Asset Mgmt</span>
+        </div>
+
+        <a href="{{ url_for('dashboard.index') }}"
+           class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+            <i class="fa-solid fa-gauge-high"></i> Dashboard
+        </a>
+
+        {% if current_user.role and current_user.role.name in ['Super Admin','Head Office IT Admin'] %}
+        <a href="{{ url_for('users.list_users') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('users.') %}active{% endif %}">
+            <i class="fa-solid fa-users-gear"></i> Users
+        </a>
+        {% endif %}
+
+        <a href="{{ url_for('branches.list_branches') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('branches.') %}active{% endif %}">
+            <i class="fa-solid fa-building"></i> Branches
+        </a>
+
+        <a href="{{ url_for('materials.list_materials') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('materials.') %}active{% endif %}">
+            <i class="fa-solid fa-layer-group"></i> Materials
+        </a>
+
+        <a href="{{ url_for('assets.list_assets') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('assets.') %}active{% endif %}">
+            <i class="fa-solid fa-desktop"></i> Assets
+        </a>
+
+        <a href="{{ url_for('inventory.index') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('inventory.') %}active{% endif %}">
+            <i class="fa-solid fa-boxes-stacked"></i> Inventory
+        </a>
+
+        <a href="{{ url_for('dispatch.list_dispatches') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('dispatch.') %}active{% endif %}">
+            <i class="fa-solid fa-truck-fast"></i> Dispatch
+        </a>
+
+        <a href="{{ url_for('repairs.list_repairs') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('repairs.') %}active{% endif %}">
+            <i class="fa-solid fa-wrench"></i> Repairs
+        </a>
+
+        <a href="{{ url_for('returns.list_returns') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('returns.') %}active{% endif %}">
+            <i class="fa-solid fa-rotate-left"></i> Returns
+        </a>
+
+        <a href="{{ url_for('movements.list_movements') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('movements.') %}active{% endif %}">
+            <i class="fa-solid fa-clock-rotate-left"></i> Movements
+        </a>
+
+        <a href="{{ url_for('reports.index') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('reports.') %}active{% endif %}">
+            <i class="fa-solid fa-chart-line"></i> Reports
+        </a>
+
+        <a href="{{ url_for('notifications.list_all') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('notifications.') %}active{% endif %}">
+            <i class="fa-solid fa-bell"></i> Notifications
+        </a>
+
+        {% if current_user.role and current_user.role.name in ['Super Admin','Head Office IT Admin'] %}
+        <a href="{{ url_for('admin_tools.bulk_import') }}"
+           class="{% if request.endpoint == 'admin_tools.bulk_import' %}active{% endif %}">
+            <i class="fa-solid fa-file-import"></i> Bulk Import
+        </a>
+        <a href="{{ url_for('admin_tools.backup_page') }}"
+           class="{% if request.endpoint == 'admin_tools.backup_page' %}active{% endif %}">
+            <i class="fa-solid fa-database"></i> Backup / Restore
+        </a>
+        {% endif %}
+
+        <a href="{{ url_for('auth.change_password') }}"
+           class="{% if request.endpoint == 'auth.change_password' %}active{% endif %}">
+            <i class="fa-solid fa-key"></i> Change Password
+        </a>
+
+        <a href="{{ url_for('auth.logout') }}">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </a>
+    </aside>
+
+    <div class="app-main">
+        <header class="app-navbar">
+            <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+
+            <div class="d-flex align-items-center gap-3">
+                <form class="search-form" method="GET" action="{{ url_for('search.index') }}">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0">
+                            <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                        </span>
+                        <input type="text" name="q" class="form-control border-start-0"
+                               placeholder="Search assets, dispatches, repairs..."
+                               value="{{ request.args.get('q','') if request.endpoint == 'search.index' else '' }}">
+                    </div>
+                </form>
+
+                <div class="dropdown" id="notifDropdown">
+                    <button class="btn btn-light position-relative"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            id="notifBellBtn">
+                        <i class="fa-solid fa-bell"></i>
+                        <span id="notifBadge"
+                              class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                              style="display:none;">0</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end shadow notif-menu"
+                         style="width: 340px; padding:0;">
+                        <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                            <strong>Notifications</strong>
+                            <button class="btn btn-sm btn-link p-0 text-decoration-none"
+                                    onclick="markAllRead()">
+                                Mark all read
+                            </button>
+                        </div>
+                        <div id="notifList" class="notif-list">
+                            <div class="text-center text-muted py-4 small">Loading...</div>
+                        </div>
+                        <a href="{{ url_for('notifications.list_all') }}"
+                           class="dropdown-item text-center py-2 border-top small fw-semibold">
+                            View all
+                        </a>
+                    </div>
+                </div>
+
+                <div class="user-chip">
+                    <div class="avatar">{{ current_user.full_name[0]|upper }}</div>
+                    <div>
+                        <div class="fw-semibold">{{ current_user.full_name }}</div>
+                        <div class="text-muted small">{{ current_user.role.name }}</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="app-content">
+            {% include "partials/flash.html" %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% else %}
+    {% include "partials/flash.html" %}
+    {% block body_public %}{% endblock %}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+// ---- Notification polling ----
+(function () {
+    const badge = document.getElementById('notifBadge');
+    const list = document.getElementById('notifList');
+    if (!badge || !list) return;
+
+    const urls = {
+        recent: '/notifications/api/recent',
+        count: '/notifications/api/unread-count',
+        read: (id) => `/notifications/${id}/read`,
+        markAll: '/notifications/mark-all-read',
+    };
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;',
+            '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function renderItems(items) {
+        if (!items.length) {
+            list.innerHTML = '<div class="notif-empty">' +
+                '<i class="fa-regular fa-bell-slash fa-2x mb-2 d-block"></i>' +
+                'No notifications yet.</div>';
+            return;
+        }
+        list.innerHTML = items.map(n => `
+            <a href="${n.link || '#'}" class="notif-item ${n.is_read ? '' : 'unread'}"
+               onclick="markNotifRead(${n.id})">
+                <div class="d-flex justify-content-between">
+                    <div class="title">${escapeHtml(n.title)}</div>
+                    <div class="when">${n.when}</div>
+                </div>
+                <div class="msg">${escapeHtml(n.message)}</div>
+            </a>
+        `).join('');
+    }
+
+    async function refreshCount() {
+        try {
+            const r = await fetch(urls.count, { credentials: 'same-origin' });
+            if (!r.ok) return;
+            const data = await r.json();
+            if (data.unread > 0) {
+                badge.textContent = data.unread > 99 ? '99+' : data.unread;
+                badge.style.display = '';
+            } else {
+                badge.style.display = 'none';
+            }
+        } catch (e) {}
+    }
+
+    async function loadRecent() {
+        try {
+            const r = await fetch(urls.recent, { credentials: 'same-origin' });
+            if (!r.ok) return;
+            const data = await r.json();
+            renderItems(data.items);
+        } catch (e) {}
+    }
+
+    window.markNotifRead = async function (id) {
+        try {
+            await fetch(urls.read(id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            });
+            refreshCount();
+        } catch (e) {}
+    };
+
+    window.markAllRead = async function () {
+        try {
+            await fetch(urls.markAll, {
+                method: 'POST',
+                credentials: 'same-origin',
+            });
+            refreshCount();
+            loadRecent();
+        } catch (e) {}
+    };
+
+    const dd = document.getElementById('notifDropdown');
+    if (dd) dd.addEventListener('show.bs.dropdown', loadRecent);
+
+    refreshCount();
+    setInterval(refreshCount, 60000);
+})();
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

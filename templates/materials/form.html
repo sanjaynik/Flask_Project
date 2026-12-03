@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if item else 'New' }} Material{% endblock %}
+{% block page_title %}{{ 'Edit' if item else 'Create' }} Material{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header">
+        <i class="fa-solid fa-layer-group me-2"></i>
+        {{ 'Edit Material' if item else 'New Material' }}
+    </div>
+    <div class="card-body p-4">
+        <form method="POST" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Category *</label>
+                    <select name="category_id" class="form-select" required>
+                        <option value="">— select —</option>
+                        {% for c in categories %}
+                        <option value="{{ c.id }}"
+                            {% if form.category_id and form.category_id|int == c.id %}selected{% endif %}>
+                            {{ c.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Brand</label>
+                    <input type="text" name="brand" class="form-control"
+                           value="{{ form.brand or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Model</label>
+                    <input type="text" name="model" class="form-control"
+                           value="{{ form.model or '' }}">
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Description</label>
+                    <textarea name="description" class="form-control" rows="2">{{ form.description or '' }}</textarea>
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input type="checkbox" class="form-check-input" id="is_active"
+                               name="is_active" {% if form.is_active %}checked{% endif %}>
+                        <label class="form-check-label" for="is_active">Active</label>
+                    </div>
+                </div>
+            </div>
+            <hr class="my-4">
+            <button class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save
+            </button>
+            <a href="{{ url_for('materials.list_materials') }}" class="btn btn-secondary ms-2">Cancel</a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

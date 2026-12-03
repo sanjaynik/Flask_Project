@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Returns{% endblock %}
+{% block page_title %}Device Returns{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fa-solid fa-rotate-left me-2"></i> Returns ({{ pagination.total }})</span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('returns.export_list') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-excel me-1"></i> Export
+            </a>
+            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+            <a href="{{ url_for('returns.create_new_return') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus me-1"></i> New Return
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Return ID, received by, remarks..."
+                       value="{{ q }}">
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for s in statuses %}
+                    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="branch" class="form-select">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.branch_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="reason" class="form-select">
+                    <option value="">All Reasons</option>
+                    {% for r in reasons %}
+                    <option value="{{ r }}" {% if reason == r %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-1">
+                <button class="btn btn-outline-primary w-100"><i class="fa-solid fa-filter"></i></button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Return ID</th>
+                        <th>Date</th>
+                        <th>Branch</th>
+                        <th>Asset</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for r in returns %}
+                    {% set badge = {
+                        'Initiated': 'warning', 'In Transit': 'info',
+                        'Received': 'primary', 'Closed': 'success',
+                        'Cancelled': 'danger'
+                    }.get(r.status, 'secondary') %}
+                    <tr>
+                        <td><strong>{{ r.return_id }}</strong></td>
+                        <td class="small">{{ r.return_date.strftime('%d-%m-%Y') }}</td>
+                        <td>{{ r.branch.branch_name if r.branch else '—' }}</td>
+                        <td>
+                            <div>{{ r.asset.asset_id if r.asset else '—' }}</div>
+                            <div class="small text-muted">{{ (r.asset.device_name or r.asset.category.name) if r.asset else '' }}</div>
+                        </td>
+                        <td class="small">{{ r.return_reason }}</td>
+                        <td>
+                            <span class="badge bg-{{ badge }} text-{{ 'dark' if badge in ['warning','info'] else 'white' }}">{{ r.status }}</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('returns.view_return', return_id=r.id) }}"
+                               class="btn btn-sm btn-outline-secondary" title="View">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('returns.challan_pdf', return_id=r.id) }}"
+                               class="btn btn-sm btn-outline-danger" title="Challan PDF">
+                                <i class="fa-solid fa-file-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-rotate-left fa-2x d-block mb-2"></i>
+                        No returns yet.
+                        <div class="mt-2">
+                            <a href="{{ url_for('returns.create_new_return') }}"
+                               class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-plus me-1"></i> Create the first return
+                            </a>
+                        </div>
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('returns.list_returns',
+                        q=q, status=status, branch=branch_id, reason=reason,
+                        page=pagination.prev_num) }}">&laquo; Prev</a>
+                </li>
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('returns.list_returns',
+                            q=q, status=status, branch=branch_id, reason=reason,
+                            page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('returns.list_returns',
+                        q=q, status=status, branch=branch_id, reason=reason,
+                        page=pagination.next_num) }}">Next &raquo;</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}{{ data.title }}{% endblock %}
+{% block page_title %}Reports › {{ data.title }}{% endblock %}
+
+{% block content %}
+
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>
+            <i class="fa-solid {{ spec.icon }} me-2"></i>
+            {{ data.title }}
+            <span class="badge bg-light text-muted ms-2">{{ data.rows|length }} rows</span>
+        </span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('reports.index') }}" class="btn btn-sm btn-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i> All Reports
+            </a>
+            <a href="{{ url_for('reports.export_excel', slug=slug) }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-sm btn-outline-success">
+                <i class="fa-solid fa-file-excel me-1"></i> Excel
+            </a>
+            <a href="{{ url_for('reports.export_pdf', slug=slug) }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-sm btn-outline-danger">
+                <i class="fa-solid fa-file-pdf me-1"></i> PDF
+            </a>
+            <a href="{{ url_for('reports.export_csv', slug=slug) }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-sm btn-outline-secondary">
+                <i class="fa-solid fa-file-csv me-1"></i> CSV
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-2 mb-0">
+            <div class="col-md-3">
+                <label class="form-label small">Branch</label>
+                <select name="branch" class="form-select form-select-sm">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if filters.branch == b.id %}selected{% endif %}>{{ b.branch_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Category</label>
+                <select name="category" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                    {% for c in categories %}
+                    <option value="{{ c.id }}" {% if filters.category == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Any</option>
+                    {% for s in ['Available','In Use','Working','Faulty','Under Repair','Dispatched','Returned','Scrapped','Retired'] %}
+                    <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">From</label>
+                <input type="date" name="from" class="form-control form-control-sm"
+                       value="{{ filters.date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">To</label>
+                <input type="date" name="to" class="form-control form-control-sm"
+                       value="{{ filters.date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Days (for warranty)</label>
+                <input type="number" name="days" class="form-control form-control-sm"
+                       value="{{ filters.days or 30 }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Months (for trends)</label>
+                <input type="number" name="months" class="form-control form-control-sm"
+                       value="{{ filters.months or 6 }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Reason (returns)</label>
+                <select name="reason" class="form-select form-select-sm">
+                    <option value="">Any</option>
+                    {% for r in ['Faulty Device','Replacement','Excess Stock','Branch Closure','Device Upgrade','Unused Device','Other'] %}
+                    <option value="{{ r }}" {% if filters.reason == r %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button class="btn btn-primary btn-sm flex-fill">
+                    <i class="fa-solid fa-play me-1"></i> Run Report
+                </button>
+                <a href="{{ url_for('reports.run_report', slug=slug) }}"
+                   class="btn btn-outline-secondary btn-sm">
+                    <i class="fa-solid fa-xmark"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        {% if data.rows %}
+        <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        {% for h in data.headers %}
+                        <th class="small text-uppercase">{{ h }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in data.rows %}
+                    <tr>
+                        {% for h in data.headers %}
+                        <td class="small">{{ row.get(h, '') }}</td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+                </tbody>
+                {% if data.footer %}
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        {% for h in data.headers %}
+                        <td class="small">
+                            {% if loop.first %}
+                                {% for k, v in data.footer.items() %}
+                                {{ k }}: {{ v }}
+                                {% endfor %}
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="fa-solid fa-inbox fa-3x mb-3 d-block opacity-50"></i>
+            No records match the selected criteria.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

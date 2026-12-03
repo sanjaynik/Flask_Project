@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Movements{% endblock %}
+{% block page_title %}Asset Movement History{% endblock %}
+
+{% block extra_css %}
+<style>
+    .mv-icon {
+        width: 32px; height: 32px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 8px;
+        color: #fff;
+        font-size: 13px;
+    }
+    .mv-type-badge {
+        font-size: 11px;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: .3px;
+    }
+    .count-chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 500;
+        background: #f0f4fc;
+        color: var(--app-navy);
+        margin: 2px 4px 2px 0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-1">
+                {% for t, n in counts.items() %}
+                <span class="count-chip">
+                    {% set icon, color, _ = meta.get(t, ('fa-circle', 'secondary', t)) %}
+                    <i class="fa-solid {{ icon }}" style="color: var(--bs-{{ color }});"></i>
+                    {{ t }} <strong>{{ n }}</strong>
+                </span>
+                {% endfor %}
+            </div>
+            <div class="small text-muted">
+                <i class="fa-solid fa-lock me-1"></i>
+                Append-only audit trail · not editable
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fa-solid fa-clock-rotate-left me-2"></i>
+            Movements ({{ pagination.total }})</span>
+        <a href="{{ url_for('movements.export_global_excel') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+           class="btn btn-outline-success btn-sm">
+            <i class="fa-solid fa-file-excel me-1"></i> Export
+        </a>
+    </div>
+
+    <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-3">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Asset ID, serial, notes, user..."
+                       value="{{ q }}">
+            </div>
+            <div class="col-md-2">
+                <select name="type" class="form-select">
+                    <option value="">All Movement Types</option>
+                    {% for t in movement_types %}
+                    <option value="{{ t }}" {% if movement_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="branch" class="form-select">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.branch_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="date" name="from" class="form-control"
+                       placeholder="From" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <input type="date" name="to" class="form-control"
+                       placeholder="To" value="{{ date_to }}">
+            </div>
+            <div class="col-md-1 d-flex gap-2">
+                <button class="btn btn-outline-primary flex-fill">
+                    <i class="fa-solid fa-filter"></i>
+                </button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;"></th>
+                        <th>When</th>
+                        <th>Asset</th>
+                        <th>Movement</th>
+                        <th>From → To</th>
+                        <th>Notes</th>
+                        <th>By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for m in movements %}
+                    {% set icon, color, label = meta.get(m.movement_type, ('fa-circle', 'secondary', m.movement_type)) %}
+                    <tr>
+                        <td><span class="mv-icon bg-{{ color }}"><i class="fa-solid {{ icon }}"></i></span></td>
+                        <td class="small">
+                            <div>{{ m.movement_date.strftime('%d %b %Y') }}</div>
+                            <div class="text-muted">{{ m.movement_date.strftime('%H:%M') }}</div>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('movements.asset_movements', asset_id=m.asset.id) }}"
+                               class="text-decoration-none">
+                                <strong>{{ m.asset.asset_id }}</strong>
+                            </a>
+                            <div class="small text-muted">{{ (m.asset.device_name or m.asset.category.name) if m.asset else '' }}</div>
+                        </td>
+                        <td><span class="mv-type-badge bg-{{ color }} text-{{ 'dark' if color in ['warning','info','light'] else 'white' }}">{{ label }}</span></td>
+                        <td class="small">
+                            {% if m.from_branch_id or m.to_branch_id %}
+                                {{ m.from_branch.branch_name if m.from_branch else 'Head Office' }}
+                                <i class="fa-solid fa-arrow-right-long mx-1 text-muted"></i>
+                                {{ m.to_branch.branch_name if m.to_branch else 'Head Office' }}
+                            {% elif m.from_status or m.to_status %}
+                                {{ m.from_status or '—' }}
+                                <i class="fa-solid fa-arrow-right-long mx-1 text-muted"></i>
+                                {{ m.to_status or '—' }}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="small text-muted">{{ m.notes or '' }}</td>
+                        <td class="small">{{ m.performed_by or '—' }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-clock-rotate-left fa-2x d-block mb-2"></i>
+                        No movements match the current filters.
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('movements.list_movements',
+                        q=q, type=movement_type, branch=branch_id,
+                        from=date_from, to=date_to, asset=asset_id,
+                        sort=sort, dir=direction, page=pagination.prev_num) }}">&laquo; Prev</a>
+                </li>
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('movements.list_movements',
+                            q=q, type=movement_type, branch=branch_id,
+                            from=date_from, to=date_to, asset=asset_id,
+                            sort=sort, dir=direction, page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('movements.list_movements',
+                        q=q, type=movement_type, branch=branch_id,
+                        from=date_from, to=date_to, asset=asset_id,
+                        sort=sort, dir=direction, page=pagination.next_num) }}">Next &raquo;</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

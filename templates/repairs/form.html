@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}New Repair{% endblock %}
+{% block page_title %}Raise Repair Request{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header"><i class="fa-solid fa-wrench me-2"></i> New Repair Request</div>
+    <div class="card-body p-4">
+        <form method="POST" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Request Date *</label>
+                    <input type="date" name="request_date" class="form-control" required
+                           value="{{ form.request_date or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Branch *</label>
+                    <select name="branch_id" class="form-select" required id="branchSelect">
+                        <option value="">— select —</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}"
+                            {% if form.branch_id and form.branch_id|int == b.id %}selected{% endif %}>
+                            {{ b.branch_name }} ({{ b.branch_code }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Repair Type *</label>
+                    <select name="repair_type" class="form-select" required>
+                        {% for t in ['In-House','Vendor','Warranty'] %}
+                        <option value="{{ t }}" {% if form.repair_type == t %}selected{% endif %}>{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-8">
+                    <label class="form-label">Asset *</label>
+                    <select name="asset_id" class="form-select" required>
+                        <option value="">— select faulty asset —</option>
+                        {% for a in faulty_assets %}
+                        <option value="{{ a.id }}"
+                            {% if form.asset_id and form.asset_id|int == a.id %}selected{% endif %}>
+                            {{ a.asset_id }} — {{ a.device_name or a.category.name }}
+                            · {{ a.current_branch.branch_name if a.current_branch else '' }}
+                            · {{ a.device_status }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">
+                        Only faulty/under-repair assets at branches appear here.
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Reported By</label>
+                    <input type="text" name="reported_by" class="form-control"
+                           value="{{ form.reported_by or current_user.full_name }}">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Problem Description *</label>
+                    <textarea name="problem_description" class="form-control" rows="3" required>{{ form.problem_description or '' }}</textarea>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Physical Condition</label>
+                    <input type="text" name="physical_condition" class="form-control"
+                           value="{{ form.physical_condition or '' }}"
+                           placeholder="e.g. Screen cracked, exterior intact">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Service Provider</label>
+                    <input type="text" name="service_provider" class="form-control"
+                           value="{{ form.service_provider or '' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Technician (if known)</label>
+                    <input type="text" name="technician_name" class="form-control"
+                           value="{{ form.technician_name or '' }}">
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Remarks</label>
+                    <textarea name="remarks" class="form-control" rows="2">{{ form.remarks or '' }}</textarea>
+                </div>
+            </div>
+
+            <hr class="my-4">
+            <button class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save Repair Request
+            </button>
+            <a href="{{ url_for('repairs.list_repairs') }}" class="btn btn-secondary ms-2">Cancel</a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

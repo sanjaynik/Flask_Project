@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Assets{% endblock %}
+{% block page_title %}Asset Master{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fa-solid fa-desktop me-2"></i> Assets ({{ pagination.total }})</span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('assets.export_assets') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-excel me-1"></i> Export
+            </a>
+            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+            <a href="{{ url_for('assets.download_import_template') }}"
+               class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-download me-1"></i> Import Template
+            </a>
+            <a href="{{ url_for('assets.create_new_asset') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus me-1"></i> New Asset
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Asset ID, serial, brand, model, IP..."
+                       value="{{ q }}">
+            </div>
+            <div class="col-md-2">
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for c in categories %}
+                    <option value="{{ c.id }}" {% if category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for s in ['Available','In Use','Working','Faulty','Under Repair','Dispatched','Returned','Scrapped','Retired'] %}
+                    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="branch" class="form-select">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.branch_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button class="btn btn-outline-primary flex-fill">
+                    <i class="fa-solid fa-filter me-1"></i> Filter
+                </button>
+                <a href="{{ url_for('assets.list_assets') }}" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-xmark"></i>
+                </a>
+            </div>
+            <div class="col-12">
+                <div class="form-check">
+                    <input type="checkbox" name="warranty" value="1" id="warranty"
+                           class="form-check-input" {% if warranty_expiring %}checked{% endif %}>
+                    <label for="warranty" class="form-check-label small">
+                        Only show warranty expiring in next 30 days
+                    </label>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Asset ID</th>
+                        <th>Device</th>
+                        <th>Category</th>
+                        <th>Serial</th>
+                        <th>Branch</th>
+                        <th>Warranty</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for a in assets %}
+                    {% set w_text, w_cls = warranty_label(a) %}
+                    <tr>
+                        <td><strong>{{ a.asset_id }}</strong></td>
+                        <td>
+                            <div>{{ a.device_name or a.category.name }}</div>
+                            <div class="text-muted small">{{ a.brand or '' }} {{ a.model_number or '' }}</div>
+                        </td>
+                        <td>{{ a.category.name }}</td>
+                        <td class="small text-muted">{{ a.serial_number or '—' }}</td>
+                        <td>{{ a.current_branch.branch_name if a.current_branch else '—' }}</td>
+                        <td><span class="badge bg-{{ w_cls }} text-{{ 'dark' if w_cls == 'warning' else 'white' }}">{{ w_text }}</span></td>
+                        <td>
+                            {% set badge = 'success' if a.device_status in ['Working','In Use','Available'] else 'danger' if a.device_status == 'Faulty' else 'warning' %}
+                            <span class="badge bg-{{ badge }} text-{{ 'dark' if badge == 'warning' else 'white' }}">{{ a.device_status }}</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('assets.view_asset', asset_id=a.id) }}"
+                               class="btn btn-sm btn-outline-secondary" title="View">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+                            <a href="{{ url_for('assets.edit_asset', asset_id=a.id) }}"
+                               class="btn btn-sm btn-outline-primary" title="Edit">
+                                <i class="fa-solid fa-pen"></i>
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="8" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-desktop fa-2x d-block mb-2"></i>
+                        No assets match the current filters.
+                        <div class="mt-2">
+                            <a href="{{ url_for('assets.create_new_asset') }}" class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-plus me-1"></i> Create the first asset
+                            </a>
+                        </div>
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('assets.list_assets',
+                        q=q, category=category_id, status=status, branch=branch_id,
+                        warranty=('1' if warranty_expiring else ''), sort=sort, dir=direction,
+                        page=pagination.prev_num) }}">&laquo; Prev</a>
+                </li>
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('assets.list_assets',
+                            q=q, category=category_id, status=status, branch=branch_id,
+                            warranty=('1' if warranty_expiring else ''), sort=sort, dir=direction,
+                            page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('assets.list_assets',
+                        q=q, category=category_id, status=status, branch=branch_id,
+                        warranty=('1' if warranty_expiring else ''), sort=sort, dir=direction,
+                        page=pagination.next_num) }}">Next &raquo;</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

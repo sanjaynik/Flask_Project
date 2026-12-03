@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Dispatches{% endblock %}
+{% block page_title %}Dispatch Management{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fa-solid fa-truck-fast me-2"></i> Dispatches ({{ pagination.total }})</span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('dispatch.export_list') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}"
+               class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-excel me-1"></i> Export
+            </a>
+            {% if current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+            <a href="{{ url_for('dispatch.create_new_dispatch') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus me-1"></i> New Dispatch
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-3">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Dispatch ID, tracking, challan, invoice..."
+                       value="{{ q }}">
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for s in statuses %}
+                    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="branch" class="form-select">
+                    <option value="">All Branches</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.branch_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="type" class="form-select">
+                    <option value="">All Types</option>
+                    {% for t in types %}
+                    <option value="{{ t }}" {% if dispatch_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button class="btn btn-outline-primary flex-fill">
+                    <i class="fa-solid fa-filter me-1"></i> Filter
+                </button>
+                <a href="{{ url_for('dispatch.list_dispatches') }}" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-xmark"></i>
+                </a>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Dispatch ID</th>
+                        <th>Date</th>
+                        <th>Branch</th>
+                        <th>Type</th>
+                        <th>Items</th>
+                        <th>Courier / Tracking</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for d in dispatches %}
+                    {% set status_badge = {
+                        'Draft': 'secondary', 'Approved': 'info',
+                        'Dispatched': 'primary', 'In Transit': 'warning',
+                        'Delivered': 'primary', 'Received': 'success',
+                        'Cancelled': 'danger'
+                    }.get(d.status, 'secondary') %}
+                    <tr>
+                        <td><strong>{{ d.dispatch_id }}</strong></td>
+                        <td class="small">{{ d.dispatch_date.strftime('%d-%m-%Y') }}</td>
+                        <td>{{ d.branch.branch_name if d.branch else '—' }}</td>
+                        <td class="small">{{ d.dispatch_type }}</td>
+                        <td><span class="badge bg-light text-muted">{{ d.items.count() }}</span></td>
+                        <td class="small text-muted">
+                            {{ d.courier_name or '—' }}
+                            {% if d.tracking_number %}<div>{{ d.tracking_number }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ status_badge }} text-{{ 'dark' if status_badge in ['warning','info'] else 'white' }}">{{ d.status }}</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('dispatch.view_dispatch', dispatch_id=d.id) }}"
+                               class="btn btn-sm btn-outline-secondary" title="View">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('dispatch.challan_pdf', dispatch_id=d.id) }}"
+                               class="btn btn-sm btn-outline-danger" title="Challan PDF">
+                                <i class="fa-solid fa-file-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="8" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-truck-fast fa-2x d-block mb-2"></i>
+                        No dispatches match the current filters.
+                        <div class="mt-2">
+                            <a href="{{ url_for('dispatch.create_new_dispatch') }}"
+                               class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-plus me-1"></i> Create the first dispatch
+                            </a>
+                        </div>
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('dispatch.list_dispatches',
+                        q=q, status=status, branch=branch_id, type=dispatch_type,
+                        sort=sort, dir=direction, page=pagination.prev_num) }}">&laquo; Prev</a>
+                </li>
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('dispatch.list_dispatches',
+                            q=q, status=status, branch=branch_id, type=dispatch_type,
+                            sort=sort, dir=direction, page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('dispatch.list_dispatches',
+                        q=q, status=status, branch=branch_id, type=dispatch_type,
+                        sort=sort, dir=direction, page=pagination.next_num) }}">Next &raquo;</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

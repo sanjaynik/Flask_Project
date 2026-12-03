@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}{{ repair.repair_id }}{% endblock %}
+{% block page_title %}Repair Details{% endblock %}
+{% block content %}
+
+{% set badge = {
+    'Reported': 'danger', 'Approved': 'warning',
+    'In Transit to Head Office': 'info',
+    'Received at Head Office': 'info',
+    'Under Inspection': 'warning', 'Under Repair': 'warning',
+    'Waiting for Parts': 'danger',
+    'Repaired': 'primary', 'Not Repairable': 'danger',
+    'Ready for Dispatch': 'primary',
+    'Dispatched to Branch': 'primary',
+    'Received by Branch': 'success', 'Closed': 'success'
+}.get(repair.status, 'secondary') %}
+
+<div class="card mb-3">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+            <div>
+                <h4 class="text-navy mb-1">
+                    {{ repair.repair_id }}
+                    <span class="badge bg-{{ badge }} text-{{ 'dark' if badge in ['warning','info'] else 'white' }} ms-2">
+                        {{ repair.status }}
+                    </span>
+                </h4>
+                <p class="mb-1">
+                    <strong>Asset:</strong>
+                    <a href="{{ url_for('assets.view_asset', asset_id=repair.asset.id) }}"
+                       class="text-decoration-none">{{ repair.asset.asset_id }}</a>
+                    · {{ repair.asset.device_name or repair.asset.category.name }}
+                </p>
+                <p class="small text-muted mb-0">
+                    Branch: {{ repair.branch.branch_name }} ·
+                    Raised {{ repair.request_date.strftime('%d %b %Y') }}
+                    by {{ repair.reported_by or '—' }}
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ url_for('repairs.list_repairs') }}" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back
+                </a>
+                <a href="{{ url_for('repairs.receipt_pdf', repair_id=repair.id) }}"
+                   class="btn btn-outline-danger btn-sm">
+                    <i class="fa-solid fa-file-pdf me-1"></i> Print Receipt
+                </a>
+            </div>
+        </div>
+
+        <div class="row g-3 small">
+            <div class="col-md-3"><div class="text-muted">Repair Type</div>
+                <div>{{ repair.repair_type }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Service Provider</div>
+                <div>{{ repair.service_provider or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Technician</div>
+                <div>{{ repair.technician_name or '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Repair Cost</div>
+                <div>{{ '₹ {:,.2f}'.format(repair.repair_cost) if repair.repair_cost else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Received at HO</div>
+                <div>{{ repair.received_ho_date.strftime('%d %b %Y') if repair.received_ho_date else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Started</div>
+                <div>{{ repair.repair_start_date.strftime('%d %b %Y') if repair.repair_start_date else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Completed</div>
+                <div>{{ repair.repair_completion_date.strftime('%d %b %Y') if repair.repair_completion_date else '—' }}</div></div>
+            <div class="col-md-3"><div class="text-muted">Physical Condition</div>
+                <div>{{ repair.physical_condition or '—' }}</div></div>
+            <div class="col-12"><div class="text-muted">Problem</div>
+                <div>{{ repair.problem_description }}</div></div>
+            {% if repair.diagnosis %}
+            <div class="col-12"><div class="text-muted">Diagnosis</div>
+                <div>{{ repair.diagnosis }}</div></div>
+            {% endif %}
+            {% if repair.parts_replaced %}
+            <div class="col-12"><div class="text-muted">Parts Replaced</div>
+                <div>{{ repair.parts_replaced }}</div></div>
+            {% endif %}
+            {% if repair.remarks %}
+            <div class="col-12"><div class="text-muted">Remarks</div>
+                <div>{{ repair.remarks }}</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Workflow -->
+{% if next_statuses and current_user.role.name in ['Super Admin', 'Head Office IT Admin'] %}
+<div class="card mb-3">
+    <div class="card-header"><i class="fa-solid fa-arrows-turn-to-dots me-2"></i> Workflow Actions</div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('repairs.transition', repair_id=repair.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Move to</label>
+                    <select name="target" class="form-select" id="repairTarget" required>
+                        {% for s in next_statuses %}
+                        <option value="{{ s }}">{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3" id="recvField" style="display:none;">
+                    <label class="form-label">HO Received Date</label>
+                    <input type="date" name="received_ho_date" class="form-control">
+                </div>
+                <div class="col-md-3" id="techField" style="display:none;">
+                    <label class="form-label">Technician</label>
+                    <input type="text" name="technician_name" class="form-control"
+                           value="{{ repair.technician_name or '' }}">
+                </div>
+                <div class="col-md-3" id="costField" style="display:none;">
+                    <label class="form-label">Repair Cost</label>
+                    <input type="number" step="0.01" name="repair_cost" class="form-control"
+                           value="{{ repair.repair_cost or '' }}">
+                </div>
+                <div class="col-md-6" id="partsField" style="display:none;">
+                    <label class="form-label">Parts Replaced</label>
+                    <input type="text" name="parts_replaced" class="form-control"
+                           value="{{ repair.parts_replaced or '' }}">
+                </div>
+                <div class="col-md-6" id="diagField" style="display:none;">
+                    <label class="form-label">Diagnosis</label>
+                    <input type="text" name="diagnosis" class="form-control"
+                           value="{{ repair.diagnosis or '' }}">
+                </div>
+                <div class="col-md-9">
+                    <label class="form-label">Note (optional)</label>
+                    <input type="text" name="note" class="form-control"
+                           placeholder="Reason for the change...">
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-success w-100"
+                            onclick="return confirm('Apply this status change?')">
+                        <i class="fa-solid fa-circle-check me-1"></i> Apply
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- History -->
+<div class="card">
+    <div class="card-header">
+        <i class="fa-solid fa-clock-rotate-left me-2"></i> Repair Timeline ({{ history|length }})
+    </div>
+    <div class="card-body p-0">
+        {% if history %}
+        <ul class="list-group list-group-flush">
+            {% for h in history %}
+            <li class="list-group-item">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <strong>{{ h.status_to }}</strong>
+                        {% if h.status_from %}<span class="text-muted small">from {{ h.status_from }}</span>{% endif %}
+                        {% if h.note %}<div class="text-muted small">{{ h.note }}</div>{% endif %}
+                    </div>
+                    <div class="text-muted small text-end">
+                        {{ h.changed_at.strftime('%d %b %Y · %H:%M') }}<br>
+                        <span>by {{ h.changed_by or '—' }}</span>
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="text-center text-muted py-4 small">No history yet.</div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const target = document.getElementById('repairTarget');
+    if (!target) return;
+    const recv = document.getElementById('recvField');
+    const tech = document.getElementById('techField');
+    const cost = document.getElementById('costField');
+    const parts = document.getElementById('partsField');
+    const diag = document.getElementById('diagField');
+    function update() {
+        const v = target.value;
+        recv.style.display = (v === 'Received at Head Office') ? '' : 'none';
+        tech.style.display = (v === 'Under Repair' || v === 'Repaired') ? '' : 'none';
+        cost.style.display = (v === 'Repaired') ? '' : 'none';
+        parts.style.display = (v === 'Repaired') ? '' : 'none';
+        diag.style.display = (v === 'Under Inspection' || v === 'Under Repair' || v === 'Repaired') ? '' : 'none';
+    }
+    target.addEventListener('change', update);
+    update();
+})();
+</script>
+{% endblock %}
